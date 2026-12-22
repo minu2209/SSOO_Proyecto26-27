@@ -5,6 +5,9 @@
 
 #define LONGITUD_COMANDO 100
 
+// el comando bytemaps solo enseña los primeros 25 bloques
+#define BLOQUES_A_MOSTRAR 25
+
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps);
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2);
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup);
@@ -85,4 +88,25 @@ int main()
             return 0;
          }
      }
+}
+
+/*
+ * Muestra el bytemap de inodos entero y los primeros 25 bytes
+ * del de bloques. 1 = ocupado, 0 = libre
+ */
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps)
+{
+    int i;
+
+    printf("Inodos :");
+    for (i = 0; i < MAX_INODOS; i++) {
+        printf("%d ", ext_bytemaps->bmap_inodos[i]);
+    }
+    printf("\n");
+
+    printf("Bloques [0-%d] :", BLOQUES_A_MOSTRAR);
+    for (i = 0; i < BLOQUES_A_MOSTRAR; i++) {
+        printf("%d ", ext_bytemaps->bmap_bloques[i]);
+    }
+    printf("\n");
 }
