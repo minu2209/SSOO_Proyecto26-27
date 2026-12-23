@@ -232,3 +232,65 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
             return i;
     return -1;
 }
+
+// Lista los ficheros excepto la entrada '.'
+void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
+{
+    int i, j;
+
+    for (i = 1; i < MAX_FICHEROS; i++) {
+        if (directorio[i].dir_inodo == NULL_INODO)
+            continue;
+
+        EXT_SIMPLE_INODE *ino = &inodos->blq_inodos[directorio[i].dir_inodo];
+
+        printf("%-16s tamaño:%-6u inodo:%-3u bloques:",
+               directorio[i].dir_nfich, ino->size_fichero, directorio[i].dir_inodo);
+        for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++)
+            if (ino->i_nbloque[j] != NULL_BLOQUE)
+                printf(" %u", ino->i_nbloque[j]);
+        printf("\n");
+    }
+}
+
+// Se posiciona en el bloque 0 y guarda el superbloque
+void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
+{
+    fseek(fich, 0, SEEK_SET);
+    fwrite(ext_superblock, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+// Se posiciona en el bloque 1 y guarda los bytemaps de bloque e inodos
+void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich)
+{
+    fseek(fich, SIZE_BLOQUE * 1, SEEK_SET);
+    fwrite(ext_bytemaps, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+/*
+ *   Se posiciona primero en el bloque 2 y guarda la lista de inodos,
+ *   después se posiciona en el bloque 3 y guarda el directorio
+ */ 
+void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich)
+{
+    unsigned char bloque[SIZE_BLOQUE];
+
+    fseek(fich, SIZE_BLOQUE * 2, SEEK_SET);
+    fwrite(inodos, SIZE_BLOQUE, 1, fich);
+
+    memset(bloque, 0, SIZE_BLOQUE);
+    memcpy(bloque, directorio, MAX_FICHEROS * sizeof(EXT_ENTRADA_DIR));
+    fseek(fich, SIZE_BLOQUE * 3, SEEK_SET);
+    fwrite(bloque, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+// Se posiciona en los bloques del 4 al 99 y guarda los bloques de datos
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich)
+{
+    fseek(fich, SIZE_BLOQUE * PRIM_BLOQUE_DATOS, SEEK_SET);
+    fwrite(memdatos, SIZE_BLOQUE, MAX_BLOQUES_DATOS, fich);
+    fflush(fich);
+}
