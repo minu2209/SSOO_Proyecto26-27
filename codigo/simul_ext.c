@@ -31,63 +31,96 @@ void GrabarDatos(EXT_DATOS *memdatos, FILE *fich);
 
 int main()
 {
-	 char *comando[LONGITUD_COMANDO];
-	 char *orden[LONGITUD_COMANDO];
-	 char *argumento1[LONGITUD_COMANDO];
-	 char *argumento2[LONGITUD_COMANDO];
-	 
-	 int i,j;
-	 unsigned long int m;
-     EXT_SIMPLE_SUPERBLOCK ext_superblock;
-     EXT_BYTE_MAPS ext_bytemaps;
-     EXT_BLQ_INODOS ext_blq_inodos;
-     EXT_ENTRADA_DIR directorio[MAX_FICHEROS];
-     EXT_DATOS memdatos[MAX_BLOQUES_DATOS];
-     EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
-     int entradadir;
-     int grabardatos;
-     FILE *fent;
-     
-     // Lectura del fichero completo de una sola vez
-     ...
-     
-     fent = fopen("particion.bin","r+b");
-     fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
-     
-     
-     memcpy(&ext_superblock,(EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
-     memcpy(&directorio,(EXT_ENTRADA_DIR *)&datosfich[3], SIZE_BLOQUE);
-     memcpy(&ext_bytemaps,(EXT_BLQ_INODOS *)&datosfich[1], SIZE_BLOQUE);
-     memcpy(&ext_blq_inodos,(EXT_BLQ_INODOS *)&datosfich[2], SIZE_BLOQUE);
-     memcpy(&memdatos,(EXT_DATOS *)&datosfich[4],MAX_BLOQUES_DATOS*SIZE_BLOQUE);
-     
-     // Buce de tratamiento de comandos
-     for (;;){
-		 do {
-		 printf (">> ");
-		 fflush(stdin);
-		 fgets(comando, LONGITUD_COMANDO, stdin);
-		 } while (ComprobarComando(comando,orden,argumento1,argumento2) !=0);
-	     if (strcmp(orden,"dir")==0) {
-            Directorio(&directorio,&ext_blq_inodos);
+    // en el esqueleto venian como char *x[], pero lo que hace falta son cadenas
+    char comando[LONGITUD_COMANDO];
+    char orden[LONGITUD_COMANDO];
+    char argumento1[LONGITUD_COMANDO];
+    char argumento2[LONGITUD_COMANDO];
+
+    EXT_SIMPLE_SUPERBLOCK ext_superblock;
+    EXT_BYTE_MAPS ext_bytemaps;
+    EXT_BLQ_INODOS ext_blq_inodos;
+    EXT_ENTRADA_DIR directorio[MAX_FICHEROS];
+    EXT_DATOS memdatos[MAX_BLOQUES_DATOS];
+    EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
+    int grabardatos = 0;
+    FILE *fent;
+
+    // Lectura del fichero completo de una sola vez
+    fent = fopen("particion.bin", "r+b");
+    if (fent == NULL) {
+        printf("ERROR: no se ha podido abrir particion.bin\n");
+        return 1;
+    }
+    if (fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent) != MAX_BLOQUES_PARTICION) {
+        printf("ERROR: particion.bin no tiene los %d bloques esperados\n", MAX_BLOQUES_PARTICION);
+        fclose(fent);
+        return 1;
+    }
+
+    memcpy(&ext_superblock, (EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
+    // el directorio son 20 entradas de 20 bytes, no llena el bloque.
+    // Si copiamos SIZE_BLOQUE como en el esqueleto nos salimos del array
+    memcpy(directorio, (EXT_ENTRADA_DIR *)&datosfich[3], sizeof(directorio));
+    memcpy(&ext_bytemaps, (EXT_BYTE_MAPS *)&datosfich[1], SIZE_BLOQUE);
+    memcpy(&ext_blq_inodos, (EXT_BLQ_INODOS *)&datosfich[2], SIZE_BLOQUE);
+    memcpy(memdatos, (EXT_DATOS *)&datosfich[4], MAX_BLOQUES_DATOS * SIZE_BLOQUE);
+
+    // Bucle de tratamiento de comandos
+    for (;;) {
+        do {
+            printf(">> ");
+            fflush(stdout);
+            if (fgets(comando, LONGITUD_COMANDO, stdin) == NULL)
+                strcpy(comando, "salir");   // ctrl+D o fin de la entrada
+        } while (ComprobarComando(comando, orden, argumento1, argumento2) != 0);
+
+        if (strcmp(orden, "info") == 0) {
+            LeeSuperBloque(&ext_superblock);
             continue;
-            }
-         ...
-         // Escritura de metadatos en comandos rename, remove, copy     
-         Grabarinodosydirectorio(&directorio,&ext_blq_inodos,fent);
-         GrabarByteMaps(&ext_bytemaps,fent);
-         GrabarSuperBloque(&ext_superblock,fent);
-         if (grabardatos)
-           GrabarDatos(&memdatos,fent);
-         grabardatos = 0;
-         //Si el comando es salir se habrán escrito todos los metadatos
-         //faltan los datos y cerrar
-         if (strcmp(orden,"salir")==0){
-            GrabarDatos(&memdatos,fent);
+        }
+        else if (strcmp(orden, "bytemaps") == 0) {
+            Printbytemaps(&ext_bytemaps);
+            continue;
+        }
+        else if (strcmp(orden, "dir") == 0) {
+            Directorio(directorio, &ext_blq_inodos);
+            continue;
+        }
+        else if (strcmp(orden, "imprimir") == 0) {
+            Imprimir(directorio, &ext_blq_inodos, memdatos, argumento1);
+            continue;
+        }
+        else if (strcmp(orden, "rename") == 0) {
+            Renombrar(directorio, &ext_blq_inodos, argumento1, argumento2);
+        }
+        else if (strcmp(orden, "remove") == 0) {
+            Borrar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock,
+                   argumento1, fent);
+        }
+        else if (strcmp(orden, "copy") == 0) {
+            // solo copy cambia el contenido de los bloques de datos
+            if (Copiar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock,
+                       memdatos, argumento1, argumento2, fent) == 0)
+                grabardatos = 1;
+        }
+
+        // Escritura de metadatos en comandos rename, remove, copy
+        Grabarinodosydirectorio(directorio, &ext_blq_inodos, fent);
+        GrabarByteMaps(&ext_bytemaps, fent);
+        GrabarSuperBloque(&ext_superblock, fent);
+        if (grabardatos)
+            GrabarDatos(memdatos, fent);
+        grabardatos = 0;
+
+        // Si el comando es salir se habran escrito todos los metadatos,
+        // faltan los datos y cerrar
+        if (strcmp(orden, "salir") == 0) {
+            GrabarDatos(memdatos, fent);
             fclose(fent);
             return 0;
-         }
-     }
+        }
+    }
 }
 
 
