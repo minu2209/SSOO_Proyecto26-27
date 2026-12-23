@@ -1,17 +1,4 @@
-/*
- * simul_ext.c - Simulador de un sistema de ficheros tipo ext simplificado
- * Sistemas Operativos 2026-2027
- * Autores: Guillermo Muñoz y Miguel Peñaranda
- *
- * Estructura de particion.bin (100 bloques de 512 bytes):
- *   bloque 0     -> superbloque
- *   bloque 1     -> bytemaps de bloques e inodos
- *   bloque 2     -> lista de inodos
- *   bloque 3     -> directorio
- *   bloques 4-99 -> datos
- *
- * Compilar: gcc -Wall -o simul_ext simul_ext.c
- */
+// Simulador de sistema de ficheros ext simplificado - SSOO 2026-2027 - Guillermo Muñoz y Miguel Peñaranda
 
 #include <stdio.h>
 #include <string.h>
@@ -51,9 +38,7 @@ void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos
 void GrabarDatos(EXT_DATOS *memdatos, FILE *fich);
 
 
-/* =============================================================== */
-/*   Programa principal                                            */
-/* =============================================================== */
+/* ===== Programa principal ===== */
 
 int main()
 {
@@ -165,15 +150,9 @@ int main()
 }
 
 
-/* =============================================================== */
-/*   Lectura de comandos                                           */
-/* =============================================================== */
+/* ===== Lectura de comandos ===== */
 
-/*
- * Separa la linea en orden y argumentos, y comprueba que el comando
- * existe y lleva los argumentos que le tocan.
- * Devuelve 0 si es correcto y 1 si no (el main vuelve a pedirlo).
- */
+// Separa orden y argumentos y los valida. Devuelve 0 si es correcto, 1 si no
 int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2)
 {
     char copia[LONGITUD_COMANDO];   // strtok modifica la cadena, usamos una copia
@@ -238,9 +217,7 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
 }
 
 
-/* =============================================================== */
-/*   Comandos de consulta: info, bytemaps, dir e imprimir          */
-/* =============================================================== */
+/* ===== Comandos de consulta: info, bytemaps, dir e imprimir ===== */
 
 // info: muestra los datos del superbloque
 void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup)
@@ -339,9 +316,7 @@ int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 }
 
 
-/* =============================================================== */
-/*   Comandos que modifican la particion: rename, remove y copy    */
-/* =============================================================== */
+/* ===== Comandos que modifican la particion: rename, remove y copy ===== */
 
 // rename: solo cambia el nombre en el directorio (inodo y bloques no cambian)
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
@@ -427,8 +402,7 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
     }
     orig = &inodos->blq_inodos[directorio[pos_orig].dir_inodo];
 
-    // Antes de tocar nada se comprueba que hay sitio para todo,
-    // asi un error no deja la particion a medias
+    // Se comprueba que hay sitio antes de tocar nada
 
     // Primera entrada libre del directorio
     pos_dest = -1;
@@ -497,9 +471,7 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 }
 
 
-/* =============================================================== */
-/*   Escritura de la memoria en particion.bin                      */
-/* =============================================================== */
+/* ===== Escritura de la memoria en particion.bin ===== */
 
 // Bloque 0: superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
