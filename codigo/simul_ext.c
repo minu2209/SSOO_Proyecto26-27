@@ -362,6 +362,92 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
     return 0;
 }
 
+// Copia un fichero en otro nuevo, con su propio inodo y bloques
+int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
+           EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
+           EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,  FILE *fich)
+{
+    EXT_SIMPLE_INODE *orig, *dest;
+    unsigned short nb;
+    int pos_orig, pos_dest, ninodo, b, j, nbloques;
+
+    pos_orig = BuscaFich(directorio, inodos, nombreorigen);
+    if (pos_orig == -1) {
+        printf("ERROR: Fichero %s no encontrado\n", nombreorigen);
+        return -1;
+    }
+    if (BuscaFich(directorio, inodos, nombredestino) != -1) {
+        printf("ERROR: El fichero %s ya existe\n", nombredestino);
+        return -1;
+    }
+    orig = &inodos->blq_inodos[directorio[pos_orig].dir_inodo];
+
+    // primero buscamos todo lo que hace falta y si algo no esta
+    // salimos sin tocar nada, para no dejar la particion a medias
+
+    // primera entrada libre del directorio
+    pos_dest = -1;
+    for (j = 1; j < MAX_FICHEROS && pos_dest == -1; j++)
+        if (directorio[j].dir_inodo == NULL_INODO)
+            pos_dest = j;
+    if (pos_dest == -1) {
+        printf("ERROR: no queda sitio en el directorio\n");
+        return -1;
+    }
+
+    // primer inodo libre (0, 1 y 2 estan reservados)
+    ninodo = -1;
+    for (j = 3; j < MAX_INODOS && ninodo == -1; j++)
+        if (ext_bytemaps->bmap_inodos[j] == 0)
+            ninodo = j;
+    if (ninodo == -1) {
+        printf("ERROR: no quedan inodos libres\n");
+        return -1;
+    }
+
+    // hay bloques libres para todos los del origen?
+    nbloques = 0;
+    for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++)
+        if (orig->i_nbloque[j] != NULL_BLOQUE)
+            nbloques++;
+    if ((unsigned int) nbloques > ext_superblock->s_free_blocks_count) {
+        printf("ERROR: no hay bloques libres suficientes\n");
+        return -1;
+    }
+
+    // ahora si, ocupamos el inodo y le copiamos el tamaño
+    ext_bytemaps->bmap_inodos[ninodo] = 1;
+    ext_superblock->s_free_inodes_count--;
+    dest = &inodos->blq_inodos[ninodo];
+    dest->size_fichero = orig->size_fichero;
+    for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++)
+        dest->i_nbloque[j] = NULL_BLOQUE;
+
+    // por cada bloque del original cogemos el primer bloque libre,
+    // le copiamos los datos y lo apuntamos en el inodo nuevo
+    for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+        nb = orig->i_nbloque[j];
+        if (nb == NULL_BLOQUE)
+            continue;
+
+        b = PRIM_BLOQUE_DATOS;
+        while (b < MAX_BLOQUES_PARTICION && ext_bytemaps->bmap_bloques[b] != 0)
+            b++;
+
+        ext_bytemaps->bmap_bloques[b] = 1;
+        ext_superblock->s_free_blocks_count--;
+        dest->i_nbloque[j] = b;
+        memcpy(memdatos[b - PRIM_BLOQUE_DATOS].dato,
+               memdatos[nb - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
+    }
+
+    // y la entrada en el directorio
+    memset(directorio[pos_dest].dir_nfich, 0, LEN_NFICH);
+    strncpy(directorio[pos_dest].dir_nfich, nombredestino, LEN_NFICH - 1);
+    directorio[pos_dest].dir_inodo = ninodo;
+    return 0;
+}
+
 // Se posiciona en el bloque 0 y guarda el superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
