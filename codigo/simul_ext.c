@@ -253,6 +253,28 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
     }
 }
 
+// Cambia el nombre de un fichero. Devuelve 0 si va bien, -1 si hay error
+int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
+              char *nombreantiguo, char *nombrenuevo)
+{
+    int pos;
+
+    pos = BuscaFich(directorio, inodos, nombreantiguo);
+    if (pos == -1) {
+        printf("ERROR: Fichero %s no encontrado\n", nombreantiguo);
+        return -1;
+    }
+    if (BuscaFich(directorio, inodos, nombrenuevo) != -1) {
+        printf("ERROR: El fichero %s ya existe\n", nombrenuevo);
+        return -1;
+    }
+
+    // solo se toca el nombre, inodo y bloques se quedan como estaban
+    memset(directorio[pos].dir_nfich, 0, LEN_NFICH);
+    strncpy(directorio[pos].dir_nfich, nombrenuevo, LEN_NFICH - 1);
+    return 0;
+}
+
 // Se posiciona en el bloque 0 y guarda el superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
