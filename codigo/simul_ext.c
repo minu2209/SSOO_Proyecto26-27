@@ -130,10 +130,44 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
     }
 }
 
-// Se posiciona en el bloque 0 y guarda el bloque
+// Se posiciona en el bloque 0 y guarda el superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
     fseek(fich, 0, SEEK_SET);
     fwrite(ext_superblock, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+// Se posiciona en el bloque 1 y guarda los bytemaps de bloque e inodos
+void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich)
+{
+    fseek(fich, SIZE_BLOQUE * 1, SEEK_SET);
+    fwrite(ext_bytemaps, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+/*
+ *   Se posiciona primero en el bloque 2 y guarda la lista de inodos,
+ *   después se posiciona en el bloque 3 y guarda el directorio
+ */ 
+void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, FILE *fich)
+{
+    unsigned char bloque[SIZE_BLOQUE];
+
+    fseek(fich, SIZE_BLOQUE * 2, SEEK_SET);
+    fwrite(inodos, SIZE_BLOQUE, 1, fich);
+
+    memset(bloque, 0, SIZE_BLOQUE);
+    memcpy(bloque, directorio, MAX_FICHEROS * sizeof(EXT_ENTRADA_DIR));
+    fseek(fich, SIZE_BLOQUE * 3, SEEK_SET);
+    fwrite(bloque, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
+
+// Se posiciona en los bloques del 4 al 99 y guarda los bloques de datos
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich)
+{
+    fseek(fich, SIZE_BLOQUE * PRIM_BLOQUE_DATOS, SEEK_SET);
+    fwrite(memdatos, SIZE_BLOQUE, MAX_BLOQUES_DATOS, fich);
     fflush(fich);
 }
