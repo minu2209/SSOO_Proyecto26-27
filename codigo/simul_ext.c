@@ -210,3 +210,25 @@ void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps)
     }
     printf("\n");
 }
+// lee los datos del superbloque
+void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup)
+{
+    printf("Bloque %u Bytes\n",           psup->s_block_size);
+    printf("inodos particion = %u\n",     psup->s_inodes_count);
+    printf("inodos libres = %u\n",        psup->s_free_inodes_count);
+    printf("Bloques particion = %u\n",    psup->s_blocks_count);
+    printf("Bloques libres = %u\n",       psup->s_free_blocks_count);
+    printf("Primer bloque de datos = %u\n", psup->s_first_data_block);
+}
+
+// Devuelve la posicion en el directorio del fichero o -1 si no existe.
+int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
+{
+    int i;
+    (void)inodos;
+    for (i = 1; i < MAX_FICHEROS; i++)
+        if (directorio[i].dir_inodo != NULL_INODO &&
+            strcmp(directorio[i].dir_nfich, nombre) == 0)
+            return i;
+    return -1;
+}
