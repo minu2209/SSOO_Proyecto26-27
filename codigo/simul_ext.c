@@ -319,6 +319,49 @@ int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
     return 0;
 }
 
+// Borra un fichero: libera sus bloques, su inodo y su entrada del directorio
+int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
+           EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
+           char *nombre,  FILE *fich)
+{
+    EXT_SIMPLE_INODE *ino;
+    unsigned short ninodo, nb;
+    int pos, j;
+
+    pos = BuscaFich(directorio, inodos, nombre);
+    if (pos == -1) {
+        printf("ERROR: Fichero %s no encontrado\n", nombre);
+        return -1;
+    }
+
+    ninodo = directorio[pos].dir_inodo;
+    ino = &inodos->blq_inodos[ninodo];
+
+    // 1. liberar sus bloques en el bytemap y dejar los punteros a FFFF
+    for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+        nb = ino->i_nbloque[j];
+        if (nb != NULL_BLOQUE && nb < MAX_BLOQUES_PARTICION &&
+            ext_bytemaps->bmap_bloques[nb] == 1) {
+            ext_bytemaps->bmap_bloques[nb] = 0;
+            ext_superblock->s_free_blocks_count++;
+        }
+        ino->i_nbloque[j] = NULL_BLOQUE;
+    }
+
+    // 2. liberar el inodo
+    ino->size_fichero = 0;
+    if (ext_bytemaps->bmap_inodos[ninodo] == 1) {
+        ext_bytemaps->bmap_inodos[ninodo] = 0;
+        ext_superblock->s_free_inodes_count++;
+    }
+
+    // 3. quitar la entrada del directorio (nombre vacio e inodo FFFF)
+    // los datos de los bloques no se borran, no hace falta
+    memset(directorio[pos].dir_nfich, 0, LEN_NFICH);
+    directorio[pos].dir_inodo = NULL_INODO;
+    return 0;
+}
+
 // Se posiciona en el bloque 0 y guarda el superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
