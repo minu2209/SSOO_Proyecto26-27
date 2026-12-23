@@ -90,6 +90,106 @@ int main()
      }
 }
 
+
+/* =============================================================== */
+/*   Lectura y comprobacion del comando                            */
+/* =============================================================== */
+
+/*
+ * Parte la linea que mete el usuario en orden + hasta 2 argumentos
+ * y mira si el comando existe y si lleva los argumentos que tocan.
+ *
+ * Devuelve 0 si esta bien, 1 si no (asi el do-while del main
+ * vuelve a pedir el comando).
+ */
+int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2)
+{
+    char copia[LONGITUD_COMANDO];
+    char *token;
+    char *extra;
+    int nargs = 0;
+    int i;
+
+    // limpiamos lo de la vuelta anterior
+    orden[0] = '\0';
+    argumento1[0] = '\0';
+    argumento2[0] = '\0';
+
+    // trabajamos sobre una copia porque strtok machaca la cadena
+    strncpy(copia, strcomando, LONGITUD_COMANDO - 1);
+    copia[LONGITUD_COMANDO - 1] = '\0';
+
+    token = strtok(copia, " \t\r\n");
+    if (token == NULL) {
+        // linea vacia (le han dado al enter), no es error, se vuelve a pedir
+        return 1;
+    }
+
+    // el comando lo pasamos a minusculas para que "Copy" o "DIR" tambien valgan
+    // (los nombres de fichero NO, esos son case sensitive)
+    for (i = 0; token[i] != '\0' && i < LONGITUD_COMANDO - 1; i++) {
+        orden[i] = tolower((unsigned char) token[i]);
+    }
+    orden[i] = '\0';
+
+    token = strtok(NULL, " \t\r\n");
+    if (token != NULL) {
+        // en el directorio solo caben LEN_NFICH-1 letras + el '\0'
+        if (strlen(token) >= LEN_NFICH) {
+            printf("ERROR: nombre demasiado largo (max %d caracteres)\n", LEN_NFICH - 1);
+            return 1;
+        }
+        strcpy(argumento1, token);
+        nargs++;
+
+        token = strtok(NULL, " \t\r\n");
+        if (token != NULL) {
+            if (strlen(token) >= LEN_NFICH) {
+                printf("ERROR: nombre demasiado largo (max %d caracteres)\n", LEN_NFICH - 1);
+                return 1;
+            }
+            strcpy(argumento2, token);
+            nargs++;
+        }
+    }
+
+    // si queda algo mas despues del segundo argumento sobra
+    extra = strtok(NULL, " \t\r\n");
+
+    // comandos sin argumentos
+    if (strcmp(orden, "info") == 0 || strcmp(orden, "bytemaps") == 0 ||
+        strcmp(orden, "dir") == 0 || strcmp(orden, "salir") == 0) {
+        if (nargs != 0) {
+            printf("ERROR: %s no lleva argumentos\n", orden);
+            return 1;
+        }
+        return 0;
+    }
+
+    // comandos con un solo fichero
+    if (strcmp(orden, "imprimir") == 0 || strcmp(orden, "remove") == 0) {
+        if (nargs != 1) {
+            printf("ERROR: uso -> %s <fichero>\n", orden);
+            return 1;
+        }
+        return 0;
+    }
+
+    // comandos con origen y destino
+    if (strcmp(orden, "rename") == 0 || strcmp(orden, "copy") == 0) {
+        if (nargs != 2 || extra != NULL) {
+            printf("ERROR: uso -> %s <origen> <destino>\n", orden);
+            return 1;
+        }
+        return 0;
+    }
+
+    // si llega aqui es que no es ninguno de los que conocemos
+    printf("ERROR: Comando ilegal [bytemaps,copy,dir,info,imprimir,rename,remove,salir]\n");
+    return 1;
+}
+
+
 /*
  * Muestra el bytemap de inodos entero y los primeros 25 bytes
  * del de bloques. 1 = ocupado, 0 = libre
