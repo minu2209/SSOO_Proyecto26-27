@@ -275,6 +275,50 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
     return 0;
 }
 
+/*
+ * Copia los bloques del fichero en el orden del inodo a un buffer,
+ * pone el '\0' al final del tamaño real y lo saca con puts
+ */
+int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
+             EXT_DATOS *memdatos, char *nombre)
+{
+    // como mucho 7 bloques + 1 byte para el '\0'
+    unsigned char texto[MAX_NUMS_BLOQUE_INODO * SIZE_BLOQUE + 1];
+    EXT_SIMPLE_INODE *ino;
+    unsigned short nb;
+    unsigned int tam;
+    int pos, j, copiados = 0;
+
+    pos = BuscaFich(directorio, inodos, nombre);
+    if (pos == -1) {
+        printf("ERROR: Fichero %s no encontrado\n", nombre);
+        return -1;
+    }
+
+    ino = &inodos->blq_inodos[directorio[pos].dir_inodo];
+
+    for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+        nb = ino->i_nbloque[j];
+        if (nb == NULL_BLOQUE)
+            break;
+        if (nb < PRIM_BLOQUE_DATOS || nb >= MAX_BLOQUES_PARTICION)
+            break;   // no deberia pasar, pero por si el inodo esta mal
+        // memdatos[0] es el bloque 4 de la particion
+        memcpy(&texto[copiados * SIZE_BLOQUE], memdatos[nb - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
+        copiados++;
+    }
+
+    // cortamos en el tamaño del fichero, lo que haya despues en el
+    // ultimo bloque no es del fichero
+    tam = ino->size_fichero;
+    if (tam > (unsigned int)(copiados * SIZE_BLOQUE))
+        tam = copiados * SIZE_BLOQUE;
+    texto[tam] = '\0';
+
+    puts((char *) texto);
+    return 0;
+}
+
 // Se posiciona en el bloque 0 y guarda el superbloque
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
 {
