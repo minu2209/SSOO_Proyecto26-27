@@ -109,3 +109,31 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
             return i;
     return -1;
 }
+
+// Lista los ficheros excepto la entrada '.'
+void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos)
+{
+    int i, j;
+
+    for (i = 1; i < MAX_FICHEROS; i++) {
+        if (directorio[i].dir_inodo == NULL_INODO)
+            continue;
+
+        EXT_SIMPLE_INODE *ino = &inodos->blq_inodos[directorio[i].dir_inodo];
+
+        printf("%-16s tamaño:%-6u inodo:%-3u bloques:",
+               directorio[i].dir_nfich, ino->size_fichero, directorio[i].dir_inodo);
+        for (j = 0; j < MAX_NUMS_BLOQUE_INODO; j++)
+            if (ino->i_nbloque[j] != NULL_BLOQUE)
+                printf(" %u", ino->i_nbloque[j]);
+        printf("\n");
+    }
+}
+
+// Se posiciona en el bloque 0 y guarda el bloque
+void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich)
+{
+    fseek(fich, 0, SEEK_SET);
+    fwrite(ext_superblock, SIZE_BLOQUE, 1, fich);
+    fflush(fich);
+}
